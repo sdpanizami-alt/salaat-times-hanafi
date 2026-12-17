@@ -7,6 +7,7 @@ st.set_page_config(page_title="Salaat Times - Hanafi", page_icon="🕌")
 st_autorefresh(interval=1000, key="countdown_refresh")
 st.title("🕌 Salaat Times - Hanafi")
 st.caption("Karachi (18° / 18°) | Asr Hanafi = Noon Shadow + 2 × Object")
+st.markdown("**By Haqeer Muzzammil Nizami (Taalib-e-Dua)** 🤲")
 
 lat, lon, place, tz = location_widget()
 st.write(f"📍 **{place}** — {lat:.5f}, {lon:.5f}")
