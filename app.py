@@ -6,8 +6,7 @@ from salaat_core import location_widget, calc_day, fmt
 st.set_page_config(page_title="Salaat Times - Hanafi", page_icon="🕌")
 st_autorefresh(interval=1000, key="countdown_refresh")
 st.title("🕌 Salaat Times - Hanafi")
-st.markdown("**By Haqeer Muzzammil Nizami (Taalib-e-Dua)** 🤲")
-st.caption("Method-Karachi (18° / 18°) | Asr Hanafi = Noon Shadow + 2 × Object")
+st.markdown("**By S.M.Muzzammil Nizami (Taalib-e-Dua)** 🤲")
 
 lat, lon, place, tz = location_widget()
 st.write(f"📍 **{place}** — {lat:.5f}, {lon:.5f}")
@@ -66,6 +65,5 @@ st.table({
     "Time (hh:mm:ss)": [fmt(today["Fajr"]), fmt(today["Sunrise"]), fmt(today["Dhuhr"]),
                         fmt(today["Asr (Hanafi)"]), fmt(today["Maghrib"]), fmt(today["Isha"])],
 })
-st.write(f"Asr Angle Today: **{today['Asr Angle']}°** | Total Shadow: **{today['Total Shadow']}×**")
 st.divider()
 st.markdown("Choose from left sidebar:\n- **01 Exact Times** — 30-day table + CSV\n- **02 With Ihtiyat** — 30-day table + CSV")
