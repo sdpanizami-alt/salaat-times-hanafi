@@ -1,6 +1,6 @@
 import streamlit as st, datetime as dt, pandas as pd
 from salaat_core import location_widget, calc_day, fmt
-st.title("🕌 Exact Times — NO Ihtiyat")
+st.title("🕌 Exact Times — No Ihtiyat")
 st.markdown("**By S.M.Muzzammil Nizami (Taalib-e-Dua)** 🤲")
 lat, lon, place, tz = location_widget()
 date = st.date_input("Start Date", dt.date(2026, 12, 17))
@@ -15,7 +15,7 @@ for i in range(days):
     r = calc_day(date + dt.timedelta(days=i), lat, lon, tz, ihtiyat)
     rows.append({"Date":r["Date"],"Day":r["Day"],"Fajr":fmt(r["Fajr"]),"Sunrise":fmt(r["Sunrise"]),
         "Dhuhr":fmt(r["Dhuhr"]),"Asr (Hanafi)":fmt(r["Asr (Hanafi)"]),"Maghrib":fmt(r["Maghrib"]),
-        ""Isha":fmt(r["Isha"])})
+        "Isha":fmt(r["Isha"])})
 df = pd.DataFrame(rows)
 st.dataframe(df, use_container_width=True, hide_index=True)
 st.download_button("⬇️ Download CSV", df.to_csv(index=False).encode("utf-8"), f"salaat_exact_{date}.csv", "text/csv")
