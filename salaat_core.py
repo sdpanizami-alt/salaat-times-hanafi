@@ -4,7 +4,6 @@ import datetime as dt
 from streamlit_js_eval import get_geolocation
 
 CITIES = {
-    "Valencia Town, Lahore": (31.403241, 74.256031),
     "Lahore Centre": (31.5580, 74.3507),
     "Karachi": (24.8607, 67.0011),
     "Islamabad": (33.6844, 73.0479),
@@ -22,10 +21,6 @@ def location_widget():
         "How to set location?",
         ["Select City", "Use My Location (Auto-Fetch)", "Enter Manually (Lat / Lon)"]
     )
-    if "lat" not in st.session_state:
-        st.session_state.lat = 31.403241
-        st.session_state.lon = 74.256031
-        st.session_state.place = "Valencia Town, Lahore"
 
     if mode == "Select City":
         city = st.sidebar.selectbox("Select City", list(CITIES.keys()))
@@ -94,6 +89,7 @@ def find_crossing(target, day, morning, lat, lon, tz):
     return None
 
 @st.cache_data(show_spinner=False)
+
 def solar_noon(approx, best_alt, lat, lon, tz):
     # The sun is highest at noon, so its altitude is symmetric around it.
     # Find where the sun is 0.5° below its peak, before and after noon,
@@ -113,6 +109,7 @@ def solar_noon(approx, best_alt, lat, lon, tz):
     t1 = bisect(approx - dt.timedelta(minutes=90), approx, True)
     t2 = bisect(approx, approx + dt.timedelta(minutes=90), False)
     return t1 + (t2 - t1) / 2
+    
 def calc_day(day, lat, lon, tz, ihtiyat: dict):
     start = dt.datetime(day.year, day.month, day.day, 0, 0, tzinfo=dt.timezone.utc) - dt.timedelta(hours=tz)
     best_alt, best_dt = -90, start
