@@ -44,7 +44,7 @@ for name, t in salaat_list:
         break
 if next_time is None:
     tomorrow = calc_day(today_date + dt.timedelta(days=1), lat, lon, tz, ihtiyat)
-    next_name, next_time = "Fajr (Tomorrow)", tomorrow["Fajr"]
+    next_name, next_time = "Fajr", tomorrow["Fajr"]
 
 remaining = next_time - now_local
 total_seconds = int(remaining.total_seconds())
