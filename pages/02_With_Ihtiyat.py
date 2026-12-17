@@ -1,6 +1,7 @@
 import streamlit as st, datetime as dt, pandas as pd
 from salaat_core import location_widget, calc_day, fmt
 st.title("🕌 With Ihtiyat — +2 min")
+st.markdown("**By Haqeer Muzzammil Nizami (Taalib-e-Dua)** 🤲")
 lat, lon, place, tz = location_widget()
 st.sidebar.header("⏱️ Ihtiyat (minutes)")
 ihtiyat = {
