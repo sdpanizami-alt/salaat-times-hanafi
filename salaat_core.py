@@ -136,8 +136,7 @@ def calc_day(day, lat, lon, tz, ihtiyat: dict):
         "Date": day.strftime("%d %b %Y"), "Day": day.strftime("%a"),
         "Fajr": fajr, "Sunrise": sunrise, "Dhuhr": dhuhr,
         "Asr (Hanafi)": asr, "Maghrib": maghrib, "Isha": isha,
-        "Noon Alt": round(best_alt, 2), "Asr Angle": round(hanafi_alt, 2),
-        "Total Shadow": round(hanafi_factor, 3),
+        "Noon Alt": round(best_alt, 2),
     }
 
 def fmt(t):
