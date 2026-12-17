@@ -1,10 +1,14 @@
 import streamlit as st
 import datetime as dt
-from streamlit_autorefresh import st_autorefresh
 from salaat_core import location_widget, calc_day, fmt
 
 st.set_page_config(page_title="Salaat Times - Hanafi", page_icon="🕌")
-st_autorefresh(interval=1000, key="countdown_refresh")
+import time
+# Manual refresh every 1 sec
+placeholder = st.empty()
+time.sleep(1)
+st.rerun()
+
 st.title("🕌 Salaat Times - Hanafi")
 st.caption("Karachi (18° / 18°) | Asr Hanafi = Noon Shadow + 2 × Object")
 
