@@ -1,6 +1,7 @@
 import streamlit as st, datetime as dt, pandas as pd
 from salaat_core import location_widget, calc_day, fmt
 st.title("🕌 Exact Times — NO Ihtiyat")
+st.markdown("**By Haqeer Muzzammil Nizami (Taalib-e-Dua)** 🤲")
 lat, lon, place, tz = location_widget()
 date = st.date_input("Start Date", dt.date(2026, 12, 17))
 days = st.sidebar.slider("Timetable Days", 7, 30, 30)
