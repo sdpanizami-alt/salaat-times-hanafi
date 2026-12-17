@@ -22,7 +22,7 @@ for i in range(days):
     r = calc_day(date + dt.timedelta(days=i), lat, lon, tz, ihtiyat)
     rows.append({"Date":r["Date"],"Day":r["Day"],"Fajr":fmt(r["Fajr"]),"Sunrise":fmt(r["Sunrise"]),
         "Dhuhr":fmt(r["Dhuhr"]),"Asr (Hanafi)":fmt(r["Asr (Hanafi)"]),"Maghrib":fmt(r["Maghrib"]),
-        ""Isha":fmt(r["Isha"])})
+        "Isha":fmt(r["Isha"])})
 df = pd.DataFrame(rows)
 st.dataframe(df, use_container_width=True, hide_index=True)
 st.download_button("⬇️ Download CSV", df.to_csv(index=False).encode("utf-8"), f"salaat_ihtiyat_{date}.csv", "text/csv")
