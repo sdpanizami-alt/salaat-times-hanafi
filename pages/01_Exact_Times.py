@@ -8,7 +8,7 @@ days = st.sidebar.slider("Timetable Days", 7, 30, 30)
 ihtiyat = {"fajr":0, "dhuhr":0, "asr":0, "maghrib":0, "isha":0}
 today = calc_day(date, lat, lon, tz, ihtiyat)
 st.subheader(f"{place} — {date.strftime('%d %b %Y')}")
-st.success("NO Ihtiyat in any Salaat.")
+st.success("No Ihtiyat in any Salaat.")
 st.write(f"Dhuhr: {fmt(today['Dhuhr'])} | Asr: {fmt(today['Asr (Hanafi)'])}")
 rows=[]
 for i in range(days):
