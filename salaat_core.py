@@ -1,6 +1,7 @@
 import streamlit as st
 import math
 import datetime as dt
+from streamlit_js_eval import get_geolocation
 
 CITIES = {
     "Valencia Town, Lahore": (31.403241, 74.256031),
@@ -19,7 +20,7 @@ def location_widget():
     st.sidebar.header("📍 Location")
     mode = st.sidebar.selectbox(
         "How to set location?",
-        ["Select City", "Enter Manually (Lat / Lon)"]
+        ["Select City", "Use My Location (Auto-Fetch)", "Enter Manually (Lat / Lon)"]
     )
     if "lat" not in st.session_state:
         st.session_state.lat = 31.403241
@@ -30,15 +31,26 @@ def location_widget():
         city = st.sidebar.selectbox("Select City", list(CITIES.keys()))
         st.session_state.lat, st.session_state.lon = CITIES[city]
         st.session_state.place = city
+    elif mode == "Use My Location (Auto-Fetch)":
+        st.sidebar.info("Click below, then Allow location in browser.")
+        if st.sidebar.button("📍 Fetch My Location"):
+            loc = get_geolocation()
+            if loc and "coords" in loc:
+                st.session_state.lat = float(loc["coords"]["latitude"])
+                st.session_state.lon = float(loc["coords"]["longitude"])
+                st.session_state.place = "My Current Location"
+                st.sidebar.success(f"Found: {st.session_state.lat:.4f}, {st.session_state.lon:.4f}")
+            else:
+                st.sidebar.error("Could not fetch. Please Allow location, or use Manual.")
+        st.sidebar.write(f"Current: {st.session_state.lat:.5f}, {st.session_state.lon:.5f}")
     else:
         st.session_state.lat = st.sidebar.number_input("Latitude", value=st.session_state.lat, format="%.6f")
         st.session_state.lon = st.sidebar.number_input("Longitude", value=st.session_state.lon, format="%.6f")
         st.session_state.place = st.sidebar.text_input("Place Name", st.session_state.place)
-        st.sidebar.info("Tip: Open Google Maps on your phone, long-press your location, copy Lat/Lon and paste here. This is your Auto-Fetch.")
 
     tz = st.sidebar.number_input("Timezone (UTC+)", value=5.0, step=0.5)
     return st.session_state.lat, st.session_state.lon, st.session_state.place, tz
-    
+
 def sun_altitude(dt_utc, lat, lon, tz):
     jd = dt_utc.timestamp() / 86400 + 2440587.5
     T = (jd - 2451545) / 36525
@@ -81,6 +93,7 @@ def find_crossing(target, day, morning, lat, lon, tz):
         cur += dt.timedelta(seconds=30)
     return None
 
+@st.cache_data(show_spinner=False)
 def calc_day(day, lat, lon, tz, ihtiyat: dict):
     start = dt.datetime(day.year, day.month, day.day, 0, 0, tzinfo=dt.timezone.utc) - dt.timedelta(hours=tz)
     best_alt, best_dt = -90, start
