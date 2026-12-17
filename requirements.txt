@@ -1,3 +1,2 @@
-pandas\
-streamlit-js-eval\
-streamlit-autorefresh}
+streamlit
+pandas
