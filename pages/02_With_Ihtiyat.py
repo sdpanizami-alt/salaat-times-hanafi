@@ -15,7 +15,7 @@ date = st.date_input("Start Date", dt.date(2026, 12, 17))
 days = st.sidebar.slider("Timetable Days", 7, 30, 30)
 today = calc_day(date, lat, lon, tz, ihtiyat)
 st.subheader(f"{place} — {date.strftime('%d %b %Y')}")
-st.info(f"WITH Ihtiyat: Fajr +{ihtiyat['fajr']} | Dhuhr +{ihtiyat['dhuhr']} | Asr +{ihtiyat['asr']} | Maghrib +{ihtiyat['maghrib']} | Isha +{ihtiyat['isha']}")
+st.info(f"With Ihtiyat: Fajr +{ihtiyat['fajr']} | Dhuhr +{ihtiyat['dhuhr']} | Asr +{ihtiyat['asr']} | Maghrib +{ihtiyat['maghrib']} | Isha +{ihtiyat['isha']}")
 st.write(f"Dhuhr: {fmt(today['Dhuhr'])} | Asr: {fmt(today['Asr (Hanafi)'])}")
 rows=[]
 for i in range(days):
