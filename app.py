@@ -1,16 +1,15 @@
 import streamlit as st
 import datetime as dt
+from streamlit_autorefresh import st_autorefresh
 from salaat_core import location_widget, calc_day, fmt
 
 st.set_page_config(page_title="Salaat Times - Hanafi", page_icon="🕌")
+st_autorefresh(interval=1000, key="countdown_refresh")
 st.title("🕌 Salaat Times - Hanafi")
 st.caption("Karachi (18° / 18°) | Asr Hanafi = Noon Shadow + 2 × Object")
 
 lat, lon, place, tz = location_widget()
 st.write(f"📍 **{place}** — {lat:.5f}, {lon:.5f}")
-
-if st.button("🔄 Refresh Countdown"):
-    st.rerun()
 
 st.markdown("### ⚙️ Countdown Mode")
 mode = st.radio("Which times should countdown use?", ["Exact (No Ihtiyat)", "With Ihtiyat (+2 min)"], horizontal=True, key="countdown_mode")
@@ -20,19 +19,23 @@ if mode == "Exact (No Ihtiyat)":
     badge = "Exact - NO Ihtiyat"
     badge_color = "#1E9E62"
 else:
-    ihtiyat = {"fajr": 2, "dhuhr": 2, "asr": 2, "maghrib": 2, "isha": 2}
-    badge = "WITH Ihtiyat - +2 min in all Salaat"
+    st.sidebar.header("⏱️ Countdown Ihtiyat")
+    ihtiyat = {
+        "fajr": st.sidebar.number_input("Fajr Ihtiyat (Countdown)", value=2, min_value=0, max_value=10, key="cd_fajr"),
+        "dhuhr": st.sidebar.number_input("Dhuhr Ihtiyat (Countdown)", value=2, min_value=0, max_value=10, key="cd_dhuhr"),
+        "asr": st.sidebar.number_input("Asr Ihtiyat (Countdown)", value=2, min_value=0, max_value=10, key="cd_asr"),
+        "maghrib": st.sidebar.number_input("Maghrib Ihtiyat (Countdown)", value=2, min_value=0, max_value=10, key="cd_maghrib"),
+        "isha": st.sidebar.number_input("Isha Ihtiyat (Countdown)", value=2, min_value=0, max_value=10, key="cd_isha"),
+    }
+    badge = f"WITH Ihtiyat - Fajr +{ihtiyat['fajr']} | Dhuhr +{ihtiyat['dhuhr']} | Asr +{ihtiyat['asr']} | Maghrib +{ihtiyat['maghrib']} | Isha +{ihtiyat['isha']}"
     badge_color = "#E67E22"
 
 st.markdown(f"<span style='background:{badge_color}; color:white; padding:4px 10px; border-radius:20px; font-size:13px;'>{badge}</span>", unsafe_allow_html=True)
-
-today_date = dt.date.today()
-today = calc_day(today_date, lat, lon, tz, ihtiyat)
 now_local = dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=tz)
-
+today_date = now_local.date()
+today = calc_day(today_date, lat, lon, tz, ihtiyat)
 salaat_list = [("Fajr", today["Fajr"]), ("Sunrise", today["Sunrise"]), ("Dhuhr", today["Dhuhr"]),
                ("Asr (Hanafi)", today["Asr (Hanafi)"]), ("Maghrib", today["Maghrib"]), ("Isha", today["Isha"])]
-
 next_name, next_time = None, None
 for name, t in salaat_list:
     if t and t > now_local:
@@ -64,4 +67,4 @@ st.table({
 })
 st.write(f"Asr Angle Today: **{today['Asr Angle']}°** | Total Shadow: **{today['Total Shadow']}×**")
 st.divider()
-st.markdown("Choose from left sidebar:\n- **Exact Times** — 30-day table + CSV\n- **With Ihtiyat** — 30-day table + CSV")
+st.markdown("Choose from left sidebar:\n- **01 Exact Times** — 30-day table + CSV\n- **02 With Ihtiyat** — 30-day table + CSV")
