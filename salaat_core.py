@@ -94,6 +94,25 @@ def find_crossing(target, day, morning, lat, lon, tz):
     return None
 
 @st.cache_data(show_spinner=False)
+def solar_noon(approx, best_alt, lat, lon, tz):
+    # The sun is highest at noon, so its altitude is symmetric around it.
+    # Find where the sun is 0.5° below its peak, before and after noon,
+    # then take the midpoint (accurate to a fraction of a second).
+    target = best_alt - 0.5
+
+    def bisect(lo, hi, rising):
+        for _ in range(30):
+            mid = lo + (hi - lo) / 2
+            a = sun_altitude(mid, lat, lon, tz)
+            if (a < target) == rising:
+                lo = mid
+            else:
+                hi = mid
+        return lo + (hi - lo) / 2
+
+    t1 = bisect(approx - dt.timedelta(minutes=90), approx, True)
+    t2 = bisect(approx, approx + dt.timedelta(minutes=90), False)
+    return t1 + (t2 - t1) / 2
 def calc_day(day, lat, lon, tz, ihtiyat: dict):
     start = dt.datetime(day.year, day.month, day.day, 0, 0, tzinfo=dt.timezone.utc) - dt.timedelta(hours=tz)
     best_alt, best_dt = -90, start
@@ -102,7 +121,7 @@ def calc_day(day, lat, lon, tz, ihtiyat: dict):
         a = sun_altitude(test, lat, lon, tz)
         if a > best_alt:
             best_alt, best_dt = a, test
-    noon = best_dt + dt.timedelta(hours=tz)
+    noon = solar_noon(best_dt, best_alt, lat, lon, tz) + dt.timedelta(hours=tz)
     noon_shadow = 1 / math.tan(math.radians(best_alt))
     hanafi_factor = 2 + noon_shadow
     hanafi_alt = math.degrees(math.atan(1 / hanafi_factor))
