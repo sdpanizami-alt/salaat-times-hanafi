@@ -1,7 +1,8 @@
 import streamlit as st
 import math
 import datetime as dt
-from streamlit_js_eval import get_geolocation
+import json
+from streamlit_js_eval import get_geolocation, streamlit_js_eval
 
 CITIES = {
     "Lahore Centre": (31.5580, 74.3507),
@@ -17,13 +18,46 @@ CITIES = {
 
 def location_widget():
     st.sidebar.header("📍 Location")
+
+    # Defaults for a first-time visitor
+    if "lat" not in st.session_state:
+        st.session_state.lat = 31.403241
+        st.session_state.lon = 74.256031
+        st.session_state.place = "Valencia Town, Lahore"
+        st.session_state.tz = 5.0
+
+    # Restore the saved location from the browser (once per session)
+    if "loc_restored" not in st.session_state:
+        saved = streamlit_js_eval(
+            js_expressions="localStorage.getItem('salaat_loc') || ''",
+            key="load_loc",
+        )
+        if saved is not None:  # None means the browser hasn't answered yet
+            st.session_state.loc_restored = True
+            if saved:
+                try:
+                    d = json.loads(saved)
+                    st.session_state.lat = float(d["lat"])
+                    st.session_state.lon = float(d["lon"])
+                    st.session_state.place = d["place"]
+                    st.session_state.tz = float(d.get("tz", 5.0))
+                    if d["place"] in CITIES:
+                        st.session_state.loc_mode = "Select City"
+                        st.session_state.loc_city = d["place"]
+                    else:
+                        st.session_state.loc_mode = "Enter Manually (Lat / Lon)"
+                except Exception:
+                    pass
+            st.rerun()
+
     mode = st.sidebar.selectbox(
         "How to set location?",
-        ["Select City", "Use My Location (Auto-Fetch)", "Enter Manually (Lat / Lon)"]
+        ["Select City", "Use My Location (Auto-Fetch)", "Enter Manually (Lat / Lon)"],
+        key="loc_mode",
     )
 
     if mode == "Select City":
-        city = st.sidebar.selectbox("Select City", list(CITIES.keys()))
+        city = st.sidebar.selectbox("Select City", list(CITIES.keys()), key="loc_city")
         st.session_state.lat, st.session_state.lon = CITIES[city]
         st.session_state.place = city
     elif mode == "Use My Location (Auto-Fetch)":
@@ -43,7 +77,21 @@ def location_widget():
         st.session_state.lon = st.sidebar.number_input("Longitude", value=st.session_state.lon, format="%.6f")
         st.session_state.place = st.sidebar.text_input("Place Name", st.session_state.place)
 
-    tz = st.sidebar.number_input("Timezone (UTC+)", value=5.0, step=0.5)
+    tz = st.sidebar.number_input("Timezone (UTC+)", value=st.session_state.tz, step=0.5)
+    st.session_state.tz = tz
+
+    # Save to the browser whenever the location changes
+    payload = json.dumps({
+        "lat": st.session_state.lat, "lon": st.session_state.lon,
+        "place": st.session_state.place, "tz": tz,
+    })
+    if st.session_state.get("loc_restored") and st.session_state.get("last_saved") != payload:
+        streamlit_js_eval(
+            js_expressions=f"localStorage.setItem('salaat_loc', {json.dumps(payload)})",
+            key=f"save_{abs(hash(payload))}",
+        )
+        st.session_state.last_saved = payload
+
     return st.session_state.lat, st.session_state.lon, st.session_state.place, tz
 
 def sun_altitude(dt_utc, lat, lon, tz):
