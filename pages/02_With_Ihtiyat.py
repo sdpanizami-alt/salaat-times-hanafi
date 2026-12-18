@@ -11,7 +11,8 @@ ihtiyat = {
     "maghrib": st.sidebar.number_input("Maghrib", value=2, min_value=0, max_value=10),
     "isha": st.sidebar.number_input("Isha", value=2, min_value=0, max_value=10),
 }
-date = st.date_input("Start Date", dt.date(2026, 12, 17))
+today_local = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=tz)).date()
+date = st.date_input("Start Date", today_local)
 days = st.sidebar.slider("Timetable Days", 7, 30, 30)
 today = calc_day(date, lat, lon, tz, ihtiyat)
 st.subheader(f"{place} — {date.strftime('%d %b %Y')}")
