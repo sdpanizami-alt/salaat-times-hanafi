@@ -3,7 +3,8 @@ from salaat_core import location_widget, calc_day, fmt
 st.title("🕌 Exact Times — No Ihtiyat")
 st.markdown("**By S.M.Muzzammil Nizami (Taalib-e-Dua)** 🤲")
 lat, lon, place, tz = location_widget()
-date = st.date_input("Start Date", dt.date(2026, 12, 17))
+today_local = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=tz)).date()
+date = st.date_input("Start Date", today_local)
 days = st.sidebar.slider("Timetable Days", 7, 30, 30)
 ihtiyat = {"fajr":0, "dhuhr":0, "asr":0, "maghrib":0, "isha":0}
 today = calc_day(date, lat, lon, tz, ihtiyat)
