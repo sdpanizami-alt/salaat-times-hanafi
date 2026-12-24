@@ -60,17 +60,20 @@ def location_widget():
         city = st.sidebar.selectbox("Select City", list(CITIES.keys()), key="loc_city")
         st.session_state.lat, st.session_state.lon = CITIES[city]
         st.session_state.place = city
-    elif mode == "Use My Location (Auto-Fetch)":
-        st.sidebar.info("Click below, then Allow location in browser.")
-        if st.sidebar.button("📍 Fetch My Location"):
+        elif mode == "Use My Location (Auto-Fetch)":
+        st.sidebar.info("Tick the box, then tap Allow when your browser asks.")
+        want = st.sidebar.checkbox("📍 Fetch my location", key="want_geo")
+        if want:
             loc = get_geolocation()
             if loc and "coords" in loc:
                 st.session_state.lat = float(loc["coords"]["latitude"])
                 st.session_state.lon = float(loc["coords"]["longitude"])
                 st.session_state.place = "My Current Location"
                 st.sidebar.success(f"Found: {st.session_state.lat:.4f}, {st.session_state.lon:.4f}")
+            elif loc and "error" in loc:
+                st.sidebar.error("Location blocked or unavailable. Allow location for this site in your browser settings, or use Manual.")
             else:
-                st.sidebar.error("Could not fetch. Please Allow location, or use Manual.")
+                st.sidebar.info("Waiting for your browser's permission...")
         st.sidebar.write(f"Current: {st.session_state.lat:.5f}, {st.session_state.lon:.5f}")
     else:
         st.session_state.lat = st.sidebar.number_input("Latitude", value=st.session_state.lat, format="%.6f")
