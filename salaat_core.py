@@ -5,7 +5,6 @@ import datetime as dt
 from streamlit_js_eval import get_geolocation, streamlit_js_eval
 
 CITIES = {
-    "Valencia Town, Lahore": (31.403241, 74.256031),
     "Lahore Centre": (31.5580, 74.3507),
     "Karachi": (24.8607, 67.0011),
     "Islamabad": (33.6844, 73.0479),
@@ -38,7 +37,7 @@ def location_widget():
             js_expressions="localStorage.getItem('salaat_loc') || ''",
             key="load_loc",
         )
-        if saved is not None:  # None means the browser hasn't answered yet
+        if saved is not None:  # None means the browser has not answered yet
             ss.loc_restored = True
             if saved:
                 try:
@@ -90,7 +89,10 @@ def location_widget():
                 ss.place = "My Current Location"
                 st.sidebar.success(f"Found: {ss.lat:.4f}, {ss.lon:.4f}")
             elif loc and "error" in loc:
-                st.sidebar.error("Location blocked or unavailable. Allow location for this site in your browser settings, or use Manual.")
+                st.sidebar.error(
+                    "Location blocked or unavailable. Allow location for this "
+                    "site in your browser settings, or use Manual."
+                )
             else:
                 st.sidebar.info("Waiting for your browser's permission...")
         st.sidebar.write(f"Current: {ss.lat:.5f}, {ss.lon:.5f}")
@@ -130,8 +132,11 @@ def sun_altitude(dt_utc, lat, lon, tz):
     M = 357.52911 + T * (35999.05029 - 0.0001537 * T)
     Mr = math.radians(M)
     e = 0.016708634 - T * (0.000042037 + 0.0000001267 * T)
-    C = math.sin(Mr) * (1.914602 - T * (0.004817 + 0.000014 * T)) \
-        + math.sin(2 * Mr) * (0.019993 - 0.000101 * T) + math.sin(3 * Mr) * 0.000289
+    C = (
+        math.sin(Mr) * (1.914602 - T * (0.004817 + 0.000014 * T))
+        + math.sin(2 * Mr) * (0.019993 - 0.000101 * T)
+        + math.sin(3 * Mr) * 0.000289
+    )
     tl = L0 + C
     om = 125.04 - 1934.136 * T
     lam = tl - 0.00569 - 0.00478 * math.sin(math.radians(om))
@@ -139,9 +144,104 @@ def sun_altitude(dt_utc, lat, lon, tz):
     eps = eps0 + 0.00256 * math.cos(math.radians(om))
     decl = math.degrees(math.asin(math.sin(math.radians(eps)) * math.sin(math.radians(lam))))
     vy = math.tan(math.radians(eps / 2)) ** 2
-    eq = 4 * math.degrees(vy * math.sin(2 * math.radians(L0)) - 2 * e * math.sin(Mr)
+    eq = 4 * math.degrees(
+        vy * math.sin(2 * math.radians(L0))
+        - 2 * e * math.sin(Mr)
         + 4 * e * vy * math.sin(Mr) * math.cos(2 * math.radians(L0))
-        - 0.5 * vy * vy * math.sin(4 * math.radians(L0)) - 1.25 * e * e * math.sin(2 * Mr))
+        - 0.5 * vy * vy * math.sin(4 * math.radians(L0))
+        - 1.25 * e * e * math.sin(2 * Mr)
+    )
     mins = dt_utc.hour * 60 + dt_utc.minute + dt_utc.second / 60 + tz * 60
     tst = (mins + eq + 4 * lon - 60 * tz) % 1440
     ha = tst / 4 - 180
+    cosz = (
+        math.sin(math.radians(lat)) * math.sin(math.radians(decl))
+        + math.cos(math.radians(lat)) * math.cos(math.radians(decl)) * math.cos(math.radians(ha))
+    )
+    return 90 - math.degrees(math.acos(max(-1, min(1, cosz))))
+
+
+def find_crossing(target, day, morning, lat, lon, tz):
+    start = dt.datetime(day.year, day.month, day.day, 0, 0, tzinfo=dt.timezone.utc) - dt.timedelta(hours=tz)
+    prev_a = sun_altitude(start, lat, lon, tz)
+    prev_dt = start
+    cur = start + dt.timedelta(seconds=30)
+    end = start + dt.timedelta(hours=24)
+    while cur <= end:
+        a = sun_altitude(cur, lat, lon, tz)
+        crossed = (prev_a < target <= a) if morning else (prev_a > target >= a)
+        if crossed:
+            frac = (target - prev_a) / (a - prev_a) if a != prev_a else 0
+            return prev_dt + dt.timedelta(seconds=frac * 30) + dt.timedelta(hours=tz)
+        prev_a, prev_dt = a, cur
+        cur += dt.timedelta(seconds=30)
+    return None
+
+
+def solar_noon(approx, best_alt, lat, lon, tz):
+    # Find where the sun is 0.5 degrees below its peak, before and after noon,
+    # then take the midpoint (accurate to a fraction of a second).
+    target = best_alt - 0.5
+
+    def bisect(lo, hi, rising):
+        for _ in range(30):
+            mid = lo + (hi - lo) / 2
+            a = sun_altitude(mid, lat, lon, tz)
+            if (a < target) == rising:
+                lo = mid
+            else:
+                hi = mid
+        return lo + (hi - lo) / 2
+
+    t1 = bisect(approx - dt.timedelta(minutes=90), approx, True)
+    t2 = bisect(approx, approx + dt.timedelta(minutes=90), False)
+    return t1 + (t2 - t1) / 2
+
+
+@st.cache_data(show_spinner=False)
+def calc_day(day, lat, lon, tz, ihtiyat: dict):
+    start = dt.datetime(day.year, day.month, day.day, 0, 0, tzinfo=dt.timezone.utc) - dt.timedelta(hours=tz)
+    best_alt, best_dt = -90, start
+    for i in range(0, 24 * 60, 1):
+        test = start + dt.timedelta(minutes=i)
+        a = sun_altitude(test, lat, lon, tz)
+        if a > best_alt:
+            best_alt, best_dt = a, test
+
+    noon = solar_noon(best_dt, best_alt, lat, lon, tz) + dt.timedelta(hours=tz)
+
+    # Hanafi Asr: shadow = noon shadow + 2 x object
+    noon_shadow = 1 / math.tan(math.radians(best_alt))
+    hanafi_factor = 2 + noon_shadow
+    hanafi_alt = math.degrees(math.atan(1 / hanafi_factor))
+
+    fajr = find_crossing(-18.0, day, True, lat, lon, tz)
+    sunrise = find_crossing(-0.833, day, True, lat, lon, tz)
+    asr = find_crossing(hanafi_alt, day, False, lat, lon, tz)
+    maghrib = find_crossing(-0.833, day, False, lat, lon, tz)
+    isha = find_crossing(-18.0, day, False, lat, lon, tz)
+
+    if fajr:
+        fajr += dt.timedelta(minutes=ihtiyat.get("fajr", 0))
+    dhuhr = noon + dt.timedelta(minutes=ihtiyat.get("dhuhr", 0))
+    if asr:
+        asr += dt.timedelta(minutes=ihtiyat.get("asr", 0))
+    if maghrib:
+        maghrib += dt.timedelta(minutes=ihtiyat.get("maghrib", 0))
+    if isha:
+        isha += dt.timedelta(minutes=ihtiyat.get("isha", 0))
+
+    return {
+        "Date": day.strftime("%d %b %Y"),
+        "Day": day.strftime("%a"),
+        "Fajr": fajr,
+        "Sunrise": sunrise,
+        "Dhuhr": dhuhr,
+        "Asr (Hanafi)": asr,
+        "Maghrib": maghrib,
+        "Isha": isha,
+    }
+
+
+def fmt(t):
+    return t.strftime("%H:%M:%S") if t else "—"
