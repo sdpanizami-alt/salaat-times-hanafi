@@ -5,7 +5,6 @@ import datetime as dt
 from streamlit_js_eval import get_geolocation, streamlit_js_eval
 
 CITIES = {
-    "Valencia Town, Lahore": (31.403241, 74.256031),
     "Lahore Centre": (31.5580, 74.3507),
     "Karachi": (24.8607, 67.0011),
     "Islamabad": (33.6844, 73.0479),
@@ -46,7 +45,7 @@ def location_widget():
                     ss.lat = float(d["lat"])
                     ss.lon = float(d["lon"])
                     ss.place = d["place"]
-                    ss.tz = float(d.get("tz", 5.0))
+                    ss.tz = float(d.get("tz", 5.0)) or 5.0
                     city = d.get("city", d["place"])
                     mode = d.get("mode")
                     if mode is None:  # data saved by an older version
