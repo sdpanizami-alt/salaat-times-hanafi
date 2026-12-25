@@ -5,6 +5,7 @@ import datetime as dt
 from streamlit_js_eval import get_geolocation, streamlit_js_eval
 
 CITIES = {
+    "Valencia Town, Lahore": (31.403241, 74.256031),
     "Lahore Centre": (31.5580, 74.3507),
     "Karachi": (24.8607, 67.0011),
     "Islamabad": (33.6844, 73.0479),
