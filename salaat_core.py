@@ -144,4 +144,4 @@ def sun_altitude(dt_utc, lat, lon, tz):
         - 0.5 * vy * vy * math.sin(4 * math.radians(L0)) - 1.25 * e * e * math.sin(2 * Mr))
     mins = dt_utc.hour * 60 + dt_utc.minute + dt_utc.second / 60 + tz * 60
     tst = (mins + eq + 4 * lon - 60 * tz) % 1440
-    ha = tst / 4 -
+    ha = tst / 4 - 180
