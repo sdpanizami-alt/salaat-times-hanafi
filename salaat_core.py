@@ -1,10 +1,11 @@
 import streamlit as st
 import math
-import datetime as dt
 import json
+import datetime as dt
 from streamlit_js_eval import get_geolocation, streamlit_js_eval
 
 CITIES = {
+    "Valencia Town, Lahore": (31.403241, 74.256031),
     "Lahore Centre": (31.5580, 74.3507),
     "Karachi": (24.8607, 67.0011),
     "Islamabad": (33.6844, 73.0479),
@@ -16,86 +17,111 @@ CITIES = {
     "Quetta": (30.1798, 66.9750),
 }
 
+MODES = ["Select City", "Use My Location (Auto-Fetch)", "Enter Manually (Lat / Lon)"]
+
+
 def location_widget():
     st.sidebar.header("📍 Location")
+    ss = st.session_state
 
     # Defaults for a first-time visitor
-    if "lat" not in st.session_state:
-        st.session_state.lat = 31.403241
-        st.session_state.lon = 74.256031
-        st.session_state.place = "Valencia Town, Lahore"
-        st.session_state.tz = 5.0
+    if "lat" not in ss:
+        ss.lat, ss.lon = 31.403241, 74.256031
+        ss.place = "Valencia Town, Lahore"
+        ss.tz = 5.0
+        ss.mode = MODES[0]
+        ss.city = "Valencia Town, Lahore"
 
     # Restore the saved location from the browser (once per session)
-    if "loc_restored" not in st.session_state:
+    if "loc_restored" not in ss:
         saved = streamlit_js_eval(
             js_expressions="localStorage.getItem('salaat_loc') || ''",
             key="load_loc",
         )
         if saved is not None:  # None means the browser hasn't answered yet
-            st.session_state.loc_restored = True
+            ss.loc_restored = True
             if saved:
                 try:
                     d = json.loads(saved)
-                    st.session_state.lat = float(d["lat"])
-                    st.session_state.lon = float(d["lon"])
-                    st.session_state.place = d["place"]
-                    st.session_state.tz = float(d.get("tz", 5.0))
-                    if d["place"] in CITIES:
-                        st.session_state.loc_mode = "Select City"
-                        st.session_state.loc_city = d["place"]
-                    else:
-                        st.session_state.loc_mode = "Enter Manually (Lat / Lon)"
+                    ss.lat = float(d["lat"])
+                    ss.lon = float(d["lon"])
+                    ss.place = d["place"]
+                    ss.tz = float(d.get("tz", 5.0))
+                    city = d.get("city", d["place"])
+                    mode = d.get("mode")
+                    if mode is None:  # data saved by an older version
+                        mode = MODES[0] if d["place"] in CITIES else MODES[2]
+                    if mode == MODES[1]:  # fetched GPS comes back as manual coordinates
+                        mode = MODES[2]
+                    if mode == MODES[0]:
+                        if city in CITIES:
+                            ss.city = city
+                        else:
+                            mode = MODES[2]
+                    ss.mode = mode
+                    for k in ("w_mode", "w_city", "w_lat", "w_lon", "w_place", "w_tz"):
+                        ss.pop(k, None)
                 except Exception:
                     pass
             st.rerun()
 
-    mode = st.sidebar.selectbox(
-        "How to set location?",
-        ["Select City", "Use My Location (Auto-Fetch)", "Enter Manually (Lat / Lon)"],
-        key="loc_mode",
-    )
+    # Re-seed widgets from saved values (Streamlit drops widget state on page change)
+    if "w_mode" not in ss:
+        ss.w_mode = ss.mode
+    mode = st.sidebar.selectbox("How to set location?", MODES, key="w_mode")
+    ss.mode = mode
 
-    if mode == "Select City":
-        city = st.sidebar.selectbox("Select City", list(CITIES.keys()), key="loc_city")
-        st.session_state.lat, st.session_state.lon = CITIES[city]
-        st.session_state.place = city
-        elif mode == "Use My Location (Auto-Fetch)":
+    if mode == MODES[0]:
+        if "w_city" not in ss:
+            ss.w_city = ss.city if ss.city in CITIES else list(CITIES.keys())[0]
+        city = st.sidebar.selectbox("Select City", list(CITIES.keys()), key="w_city")
+        ss.city = city
+        ss.lat, ss.lon = CITIES[city]
+        ss.place = city
+
+    elif mode == MODES[1]:
         st.sidebar.info("Tick the box, then tap Allow when your browser asks.")
         want = st.sidebar.checkbox("📍 Fetch my location", key="want_geo")
         if want:
             loc = get_geolocation()
             if loc and "coords" in loc:
-                st.session_state.lat = float(loc["coords"]["latitude"])
-                st.session_state.lon = float(loc["coords"]["longitude"])
-                st.session_state.place = "My Current Location"
-                st.sidebar.success(f"Found: {st.session_state.lat:.4f}, {st.session_state.lon:.4f}")
+                ss.lat = float(loc["coords"]["latitude"])
+                ss.lon = float(loc["coords"]["longitude"])
+                ss.place = "My Current Location"
+                st.sidebar.success(f"Found: {ss.lat:.4f}, {ss.lon:.4f}")
             elif loc and "error" in loc:
                 st.sidebar.error("Location blocked or unavailable. Allow location for this site in your browser settings, or use Manual.")
             else:
                 st.sidebar.info("Waiting for your browser's permission...")
-        st.sidebar.write(f"Current: {st.session_state.lat:.5f}, {st.session_state.lon:.5f}")
+        st.sidebar.write(f"Current: {ss.lat:.5f}, {ss.lon:.5f}")
+
     else:
-        st.session_state.lat = st.sidebar.number_input("Latitude", value=st.session_state.lat, format="%.6f")
-        st.session_state.lon = st.sidebar.number_input("Longitude", value=st.session_state.lon, format="%.6f")
-        st.session_state.place = st.sidebar.text_input("Place Name", st.session_state.place)
+        for k, v in (("w_lat", ss.lat), ("w_lon", ss.lon), ("w_place", ss.place)):
+            if k not in ss:
+                ss[k] = v
+        ss.lat = st.sidebar.number_input("Latitude", format="%.6f", key="w_lat")
+        ss.lon = st.sidebar.number_input("Longitude", format="%.6f", key="w_lon")
+        ss.place = st.sidebar.text_input("Place Name", key="w_place")
 
-    tz = st.sidebar.number_input("Timezone (UTC+)", value=st.session_state.tz, step=0.5)
-    st.session_state.tz = tz
+    if "w_tz" not in ss:
+        ss.w_tz = float(ss.tz)
+    tz = st.sidebar.number_input("Timezone (UTC+)", step=0.5, key="w_tz")
+    ss.tz = tz
 
-    # Save to the browser whenever the location changes
+    # Save to the browser whenever anything changes
     payload = json.dumps({
-        "lat": st.session_state.lat, "lon": st.session_state.lon,
-        "place": st.session_state.place, "tz": tz,
+        "lat": ss.lat, "lon": ss.lon, "place": ss.place, "tz": tz,
+        "mode": ss.mode, "city": ss.city,
     })
-    if st.session_state.get("loc_restored") and st.session_state.get("last_saved") != payload:
+    if ss.get("loc_restored") and ss.get("last_saved") != payload:
         streamlit_js_eval(
             js_expressions=f"localStorage.setItem('salaat_loc', {json.dumps(payload)})",
             key=f"save_{abs(hash(payload))}",
         )
-        st.session_state.last_saved = payload
+        ss.last_saved = payload
 
-    return st.session_state.lat, st.session_state.lon, st.session_state.place, tz
+    return ss.lat, ss.lon, ss.place, tz
+
 
 def sun_altitude(dt_utc, lat, lon, tz):
     jd = dt_utc.timestamp() / 86400 + 2440587.5
@@ -118,77 +144,4 @@ def sun_altitude(dt_utc, lat, lon, tz):
         - 0.5 * vy * vy * math.sin(4 * math.radians(L0)) - 1.25 * e * e * math.sin(2 * Mr))
     mins = dt_utc.hour * 60 + dt_utc.minute + dt_utc.second / 60 + tz * 60
     tst = (mins + eq + 4 * lon - 60 * tz) % 1440
-    ha = tst / 4 - 180
-    cosz = math.sin(math.radians(lat)) * math.sin(math.radians(decl)) \
-        + math.cos(math.radians(lat)) * math.cos(math.radians(decl)) * math.cos(math.radians(ha))
-    return 90 - math.degrees(math.acos(max(-1, min(1, cosz))))
-
-def find_crossing(target, day, morning, lat, lon, tz):
-    start = dt.datetime(day.year, day.month, day.day, 0, 0, tzinfo=dt.timezone.utc) - dt.timedelta(hours=tz)
-    prev_a = sun_altitude(start, lat, lon, tz)
-    prev_dt = start
-    cur = start + dt.timedelta(seconds=30)
-    end = start + dt.timedelta(hours=24)
-    while cur <= end:
-        a = sun_altitude(cur, lat, lon, tz)
-        crossed = (prev_a < target <= a) if morning else (prev_a > target >= a)
-        if crossed:
-            frac = (target - prev_a) / (a - prev_a) if a != prev_a else 0
-            return prev_dt + dt.timedelta(seconds=frac * 30) + dt.timedelta(hours=tz)
-        prev_a, prev_dt = a, cur
-        cur += dt.timedelta(seconds=30)
-    return None
-
-@st.cache_data(show_spinner=False)
-
-def solar_noon(approx, best_alt, lat, lon, tz):
-    # The sun is highest at noon, so its altitude is symmetric around it.
-    # Find where the sun is 0.5° below its peak, before and after noon,
-    # then take the midpoint (accurate to a fraction of a second).
-    target = best_alt - 0.5
-
-    def bisect(lo, hi, rising):
-        for _ in range(30):
-            mid = lo + (hi - lo) / 2
-            a = sun_altitude(mid, lat, lon, tz)
-            if (a < target) == rising:
-                lo = mid
-            else:
-                hi = mid
-        return lo + (hi - lo) / 2
-
-    t1 = bisect(approx - dt.timedelta(minutes=90), approx, True)
-    t2 = bisect(approx, approx + dt.timedelta(minutes=90), False)
-    return t1 + (t2 - t1) / 2
-    
-def calc_day(day, lat, lon, tz, ihtiyat: dict):
-    start = dt.datetime(day.year, day.month, day.day, 0, 0, tzinfo=dt.timezone.utc) - dt.timedelta(hours=tz)
-    best_alt, best_dt = -90, start
-    for i in range(0, 24*60, 1):
-        test = start + dt.timedelta(minutes=i)
-        a = sun_altitude(test, lat, lon, tz)
-        if a > best_alt:
-            best_alt, best_dt = a, test
-    noon = solar_noon(best_dt, best_alt, lat, lon, tz) + dt.timedelta(hours=tz)
-    noon_shadow = 1 / math.tan(math.radians(best_alt))
-    hanafi_factor = 2 + noon_shadow
-    hanafi_alt = math.degrees(math.atan(1 / hanafi_factor))
-    fajr = find_crossing(-18.0, day, True, lat, lon, tz)
-    sunrise = find_crossing(-0.833, day, True, lat, lon, tz)
-    asr = find_crossing(hanafi_alt, day, False, lat, lon, tz)
-    maghrib = find_crossing(-0.833, day, False, lat, lon, tz)
-    isha = find_crossing(-18.0, day, False, lat, lon, tz)
-    if fajr: fajr += dt.timedelta(minutes=ihtiyat.get("fajr", 0))
-    dhuhr = noon + dt.timedelta(minutes=ihtiyat.get("dhuhr", 0))
-    if asr: asr += dt.timedelta(minutes=ihtiyat.get("asr", 0))
-    if maghrib: maghrib += dt.timedelta(minutes=ihtiyat.get("maghrib", 0))
-    if isha: isha += dt.timedelta(minutes=ihtiyat.get("isha", 0))
-    return {
-        "Date": day.strftime("%d %b %Y"), "Day": day.strftime("%a"),
-        "Fajr": fajr, "Sunrise": sunrise, "Dhuhr": dhuhr,
-        "Asr (Hanafi)": asr, "Maghrib": maghrib, "Isha": isha,
-        "Noon Alt": round(best_alt, 2),
-    }
-
-def fmt(t):
-    return t.strftime("%H:%M:%S") if t else "—"
+    ha = tst / 4 -
